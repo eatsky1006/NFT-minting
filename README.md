@@ -1,64 +1,98 @@
-Non-Fungible Tokens (NFTs)
-==========================
+Non-fungible Token (NFT)
+===================
 
-[![Open in Gitpod!](https://gitpod.io/button/open-in-gitpod.svg)](https://gitpod.io/#https://github.com/near-examples/NFT)
-
-<!-- MAGIC COMMENT: DO NOT DELETE! Everything above this line is hidden on NEAR Examples page -->
-
-This repository includes NFT implementations in Rust and AssemblyScript for [NEP#4](https://github.com/nearprotocol/NEPs/pull/4)
+[![Open in Gitpod](https://gitpod.io/button/open-in-gitpod.svg)](https://gitpod.io/#https://github.com/near-examples/NFT)
 
 
+This repository includes an example implementation of a [non-fungible token] contract which uses [near-contract-standards] and [simulation] tests.
 
-Rust
-====
+  [non-fungible token]: https://nomicon.io/Standards/NonFungibleToken/README.html
+  [near-contract-standards]: https://github.com/near/near-sdk-rs/tree/master/near-contract-standards
+  [simulation]: https://github.com/near/near-sdk-rs/tree/master/near-sdk-sim
+Prerequisites
+=============
+If you're using Gitpod, you can skip this step.
 
-1. Prerequisites:
+  * Make sure Rust is installed per the prerequisites in [`near-sdk-rs`](https://github.com/near/near-sdk-rs).
+  * Make sure [near-cli](https://github.com/near/near-cli) is installed.
 
-If you are using Gitpod, you can skip this section! Your environment is already set up 🎉
+Explore this contract
+=====================
 
-  * Make sure Rust is installed per the prerequisites in [`near-sdk-rs`](https://github.com/nearprotocol/near-sdk-rs)
-  * Make sure you have Node.js ≥ 12 installed (https://nodejs.org),  then use it to install [yarn]: `npm install --global yarn` (or just `npm i -g yarn`)
-  * Install dependencies: `yarn install` (or just `yarn`)
+The source for this contract is in `nft/lib.rs`. It provides methods to manage access to tokens, transfer tokens, check access, and get token owner. Note, some further exploration inside the rust macros is needed to see how the `NonFungibleToken` contract is implemented.
 
-2. Explore this contract
-
-The source for this contract is in `contract/src/lib.rs`. It provides methods to manage access to tokens, transfer tokens, check access, and get token owner. The same file contains the unit tests for the contract as well.
-
-3. Building this contract
-
-To build the rust version of the contract:
-```
-    npm run build:rs
+Building this contract
+======================
+Run the following, and we'll build our rust project up via cargo. This will generate our WASM binaries into our `res/` directory. This is the smart contract we'll be deploying onto the NEAR blockchain later.
+```bash
+./build.sh
 ```
 
-4. Running the tests
-To run the unit tests, run this command:
+Testing this contract
+=====================
+We have some tests that can be ran. The following will just run our simple tests to verify that our contract code is working.
+```bash
+cargo test --workspace --package non-fungible-token -- --nocapture
 ```
-    npm run test:unit:rs
-```
+The more complex simulation tests aren't ran with this command, but we can find them in `tests/sim`.
 
+Using this contract
+===================
+
+This smart contract will get deployed to your NEAR account. For this example, please create a new NEAR account. Because NEAR allows the ability to upgrade contracts on the same account, initialization functions must be cleared. If you'd like to run this example on a NEAR account that has had prior contracts deployed, please use the `near-cli` command `near delete`, and then recreate it in Wallet. To create (or recreate) an account, please follow the directions in [Test Wallet](https://wallet.testnet.near.org) or ([NEAR Wallet](https://wallet.near.org/) if we're using mainnet).
+
+In the project root, log in to your newly created account with `near-cli` by following the instructions after this command.
+
+    near login
+
+To make this tutorial easier to copy/paste, we're going to set an environment variable for our account id. In the below command, replace `MY_ACCOUNT_NAME` with the account name we just logged in with, including the `.testnet` (or `.near` for `mainnet`):
+
+    ID=MY_ACCOUNT_NAME
+
+We can tell if the environment variable is set correctly if our command line prints the account name after this command:
+
+    echo $ID
+
+Now we can deploy the compiled contract in this example to your account:
+
+    near deploy --wasmFile res/non_fungible_token.wasm --accountId $ID
+
+NFT contract should be initialized before usage. More info about the metadata at ['nomicon.io'](https://nomicon.io/Standards/NonFungibleToken/Metadata.html). But for now, we'll initialize with the default metadata.
+
+    near call $ID new_default_meta '{"owner_id": "'$ID'"}' --accountId $ID
+
+We'll be able to view our metadata right after:
+
+    near view $ID nft_metadata
+
+Then, let's mint our first token. This will create a NFT based on Olympus Mons where only one copy exists:
+
+    near call $ID nft_mint '{"token_id": "0", "token_owner_id": "'$ID'", "token_metadata": { "title": "Olympus Mons", "description": "Tallest mountain in charted solar system", "copies": 1}}' --accountId $ID --deposit 10
+
+Transferring our NFT
+====================
+
+Let's set up an account to transfer our freshly minted token to. This account will be a sub-account of the NEAR account we logged in with originally via `near login`.
+
+    near create-account alice.$ID --masterAccount $ID --initialBalance 10
+
+Checking Alice's account for tokens:
+
+    near view $ID nft_tokens_for_owner '{"account_id": "'alice.$ID'"}'
+
+Then we'll transfer over the NFT into Alice's account. Exactly 1 yoctoNEAR of deposit should be attached:
+
+    near call $ID nft_transfer '{"token_id": "0", "receiver_id": "alice.'$ID'", "memo": "transfer ownership"}' --accountId $ID --deposit 0.000000000000000000000001
+
+Checking Alice's account again shows us that she has the Olympus Mons token.
+
+Notes
+=====
+
+* The maximum balance value is limited by U128 (2**128 - 1).
+* JSON calls should pass U128 as a base-10 string. E.g. "100".
+* This does not include escrow functionality, as ft_transfer_call provides a superior approach. An escrow system can, of course, be added as a separate contract or additional functionality within this contract.
 
 AssemblyScript
 ==============
-
-_Using Gitpod? You can skip these setup steps!_
-
-To run this project locally:
-
-1. Prerequisites: Make sure you have Node.js ≥ 12 installed (https://nodejs.org), then use it to install [yarn]: `npm install --global yarn` (or just `npm i -g yarn`)
-2. Install dependencies: `yarn install` (or just `yarn`)
-
-Now you can run all the [AssemblyScript]-related scripts listed in `package.json`! Scripts you might want to start with:
-
-* `yarn test:unit:as`: Runs all AssemblyScript tests with filenames ending in
-  `unit.spec`
-* `yarn build:as`: Compiles the AssemblyScript contracts to [Wasm] binaries
-
-Data collection
-===============
-
-By using Gitpod in this project, you agree to opt-in to basic, anonymous analytics. No personal information is transmitted. Instead, these usage statistics aid in discovering potential bugs and user flow information.
-
-  [yarn]: https://yarnpkg.com/
-  [AssemblyScript]: https://assemblyscript.org/
-  [Wasm]: https://webassembly.org/
+Currently, AssemblyScript is not supported for this example. An old version can be found in the [NEP4 example](https://github.com/near-examples/NFT/releases/tag/nep4-example), but this is not recommended as it is out of date and does not follow the standards the NEAR SDK has set currently.
